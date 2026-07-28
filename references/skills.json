@@ -1,7 +1,7 @@
 {
   "name": "douyin-writing-skills",
-  "version": "75687be08457",
-  "updated_at": "2026-07-28T04:45:21.873404+00:00",
+  "version": "d0726e18f456",
+  "updated_at": "2026-07-28T04:47:22.460011+00:00",
   "sync_policy": "每次使用前读取最新版 references/skills.json；只使用 disabled_reason 为空的 Skill。",
   "sync_behavior": "同步客户端必须用最新包覆盖本地 SKILL.md、references 和 scripts；版本号变化代表可复用写法已更新。",
   "selection_rule": "按用户输入类型、创作目标、稿件缺口、可用事实素材和适用边界做语义匹配，不按关键词硬套。",
@@ -129,7 +129,7 @@
       "name": "冲突反转升维型",
       "account_type": "商业分析号",
       "quality_score": 86,
-      "source_count": 2,
+      "source_count": 1,
       "hotspot_types": [
         "反差切入",
         "事实反转",
