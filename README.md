@@ -6,12 +6,14 @@ This repository contains the latest team-maintained Codex Skill package exported
 
 1. Read `SKILL.md`.
 2. Read `references/skills.json` before each reuse.
-3. Select the best active writing Skill by writing gap, content goal, available evidence, and risk boundary.
-4. Read only the selected reference file under `references/skills/`.
+3. Identify what the user wants to write and classify the input type.
+4. Recommend 1-3 suitable active Skills with a short explanation of how each one would write the piece.
+5. Let the user choose a Skill unless they explicitly ask Codex to auto-select.
+6. Read only the selected reference file under `references/skills/`, then write or produce a fillable structure with that Skill.
 
 ## Sync
 
-Current package version: `b7e60d244832`
+Current package version: `4e42db759dcc`
 
 ```bash
 python3 scripts/sync_from_workbench.py <workbench-skill-pack-url> ~/.codex/skills/douyin-writing-skills
