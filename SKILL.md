@@ -12,8 +12,8 @@ Use this skill as an interactive router for the latest team-maintained writing s
 1. Read `references/skills.json` first.
 2. Understand what the user wants to write. Classify the input as one of: only topic/hotspot, rough outline, source facts/material, complete draft, or local rewrite request.
 3. Decide whether the request needs live research before matching. Research is required when the user mentions current news, recent hot topics, public figures, company actions, platform memes, internet slang, comment-section sentiment, uncertain facts, or asks for timely platform context.
-4. When research is required, use available Codex browser/web/search tools before matching Skills. Do not rely on memory. Gather only enough evidence to support writing decisions.
-5. Extract a compact research brief: verified facts, timeline, original/official sources, platform sentiment, useful concrete details, risky or disputed claims, and what still needs user-provided material.
+4. When research is required, read `references/research-playbook.md`, then use available Codex browser/web/search tools before matching Skills. Do not rely on memory. Gather only enough evidence to support writing decisions.
+5. Extract a compact research brief using the playbook schema: verified facts, timeline, original/official sources, platform sentiment, useful concrete details, risky or disputed claims, and what still needs user-provided material.
 6. Match 1-3 active Skills by content type, writing goal, current draft gap, research brief, available facts, `research_needs`, `choose_when`, `writing_method`, and risk boundary. Do not match by topic keyword alone.
 7. Unless the user explicitly asks Codex to auto-select, show the matched Skills and wait for the user to choose before writing.
 8. For each candidate Skill, tell the user:
@@ -37,6 +37,7 @@ Use this skill as an interactive router for the latest team-maintained writing s
 - Never claim you checked a closed platform if the tool cannot access it. State the access limit and either use public indexed traces or ask the user to provide the original link/content.
 - Keep research proportional. Do not over-research evergreen structure tasks; do research when facts, recency, platform language, or audience sentiment will change the writing.
 - Summarize research briefly before Skill selection when it materially affects which Skill should be used.
+- Do not write a full factual script when the core premise is refuted, evidence is too weak for a high-risk claim, the selected Skill boundary conflicts with the request, or needed platform/source material is inaccessible and not provided.
 
 ## Writing Rules
 
