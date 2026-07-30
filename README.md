@@ -21,7 +21,7 @@ For current or high-risk factual claims, Codex should treat original/official/di
 
 ## Sync
 
-Current package version: `458d3770f5bb`
+Current package version: `5f2e84c8fa92`
 
 ```bash
 python3 scripts/sync_from_workbench.py <workbench-skill-pack-url> ~/.codex/skills/douyin-writing-skills
