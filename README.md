@@ -13,7 +13,7 @@ This repository contains the latest team-maintained Codex Skill package exported
 
 ## Sync
 
-Current package version: `d76a83ca4b35`
+Current package version: `650c1c553273`
 
 ```bash
 python3 scripts/sync_from_workbench.py <workbench-skill-pack-url> ~/.codex/skills/douyin-writing-skills
