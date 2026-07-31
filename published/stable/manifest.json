@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "skill_name": "douyin-writing-skills",
+  "channel": "stable",
+  "version": "5f2e84c8fa92",
+  "updated_at": "2026-07-31T04:21:48.072484+00:00",
+  "package_path": "published/packages/5f2e84c8fa92",
+  "entrypoint": "runtime/SKILL.md",
+  "files": [
+    {
+      "path": "runtime/SKILL.md",
+      "sha256": "c8924a64d79807a0a66630ac3621c080cced8080611aa5b87cf5a1e25e1eb237",
+      "size": 5708
+    },
+    {
+      "path": "runtime/references/research-playbook.md",
+      "sha256": "a87d4fa2df29f1cd9b6081043eb7d5a0ca8526ce04f585de3844efbcd544f53a",
+      "size": 4197
+    },
+    {
+      "path": "runtime/references/skills.json",
+      "sha256": "80377f3abc9d40377fd12ad0f767a3733e0d74ab02211f8f0b4676e33ce52a2f",
+      "size": 25062
+    },
+    {
+      "path": "runtime/references/skills/反差钩子-情绪升维-tpl_f379.md",
+      "sha256": "9dcc4b9a16f6ada2565afb372aa50a51a3d80c5a7b8f69fe790072d6ad4243a3",
+      "size": 6555
+    },
+    {
+      "path": "runtime/references/skills/反差钩子-递进收束-tpl_6f10.md",
+      "sha256": "936019c2037fd7013e58ad9f6dabace911060877b46a3a0732fd3198dec899d5",
+      "size": 6102
+    },
+    {
+      "path": "runtime/references/skills/命题钩子多例递进-tpl_bc4b.md",
+      "sha256": "37b44d177306ac9305a369a88ef2d78c69abd6a18c13fd26957998f7ee959717",
+      "size": 6882
+    },
+    {
+      "path": "runtime/references/skills/结果钩子-反转收束-tpl_df5e.md",
+      "sha256": "6e72e969beb94a906e784e357a7d9b64b2a354e2ff236c1ad22c00a1a0d3e748",
+      "size": 6047
+    },
+    {
+      "path": "runtime/references/skills/结论钩子-多例升维-tpl_b759.md",
+      "sha256": "a71af81f014f7dedded4d8661bcd9d6f38073e50bf5cde4545b5a4722c76b28d",
+      "size": 6929
+    }
+  ]
+}
