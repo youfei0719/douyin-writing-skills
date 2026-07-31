@@ -163,6 +163,15 @@ def write_stable_manifest(repo_root: Path, version: str) -> tuple[Path, dict[str
     package_dir = repo_root / "published" / "packages" / validate_version(version)
     manifest = build_manifest(package_dir, version)
     destination = repo_root / "published" / "stable" / "manifest.json"
+    if destination.exists():
+        try:
+            existing = load_json_file(destination)
+            comparable_existing = {key: value for key, value in existing.items() if key != "updated_at"}
+            comparable_next = {key: value for key, value in manifest.items() if key != "updated_at"}
+            if comparable_existing == comparable_next:
+                return destination, existing
+        except PackageValidationError:
+            pass
     atomic_write_json(destination, manifest)
     return destination, manifest
 

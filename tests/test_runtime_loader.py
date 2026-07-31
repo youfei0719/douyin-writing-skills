@@ -17,6 +17,7 @@ sys.path.insert(0, str(SCRIPTS))
 import load_latest  # noqa: E402
 import sync_from_workbench  # noqa: E402
 from runtime_package import PackageValidationError, build_manifest, validate_manifest  # noqa: E402
+from runtime_package import write_stable_manifest  # noqa: E402
 
 
 def write_runtime(package_dir: Path, extra: dict[str, str] | None = None) -> None:
@@ -214,6 +215,15 @@ class RuntimeLoaderTests(unittest.TestCase):
         with self.assertRaises(PackageValidationError):
             from runtime_package import verify_package_files
             verify_package_files(package, manifest)
+
+    def test_stable_manifest_is_not_rewritten_for_identical_runtime(self) -> None:
+        repo = self.root / "repo"
+        package = repo / "published" / "packages" / "v-stable"
+        write_runtime(package)
+        path, first = write_stable_manifest(repo, "v-stable")
+        path, second = write_stable_manifest(repo, "v-stable")
+        self.assertEqual(first, second)
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), first)
 
 
 if __name__ == "__main__":
