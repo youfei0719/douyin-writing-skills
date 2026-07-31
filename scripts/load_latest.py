@@ -9,6 +9,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from urllib.parse import quote
 from pathlib import Path
 from typing import Any
 
@@ -110,7 +111,10 @@ def install_runtime(manifest: dict[str, Any], source_manifest_url: str, target_c
             relative = Path(*item["path"].split("/"))
             output = temporary_package / relative
             output.parent.mkdir(parents=True, exist_ok=True)
-            payload = fetch(f"{base_url}/{item['path']}", timeout_seconds())
+            # Manifest paths are POSIX paths but may include non-ASCII skill names.
+            # Quote each complete relative path before placing it in an HTTP URL.
+            encoded_path = quote(item["path"], safe="/")
+            payload = fetch(f"{base_url}/{encoded_path}", timeout_seconds())
             if len(payload) != item["size"]:
                 raise LoadError("SIZE_MISMATCH", f"运行时文件大小不匹配：{item['path']}")
             if sha256_bytes(payload) != item["sha256"]:

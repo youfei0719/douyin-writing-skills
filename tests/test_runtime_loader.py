@@ -21,7 +21,7 @@ from runtime_package import PackageValidationError, build_manifest, validate_man
 
 def write_runtime(package_dir: Path, extra: dict[str, str] | None = None) -> None:
     runtime = package_dir / "runtime"
-    (runtime / "references" / "skills").mkdir(parents=True)
+    (runtime / "references" / "skills").mkdir(parents=True, exist_ok=True)
     (runtime / "SKILL.md").write_text("# Runtime\n", encoding="utf-8")
     (runtime / "references" / "skills.json").write_text('{"version":"v-test"}\n', encoding="utf-8")
     (runtime / "references" / "research-playbook.md").write_text("# Research\n", encoding="utf-8")
@@ -92,6 +92,18 @@ class RuntimeLoaderTests(unittest.TestCase):
         self.assertEqual(result["version"], "v-test")
         self.assertTrue(Path(result["runtime_skill_path"]).is_file())
         self.assertTrue((self.cache / "current.json").is_file())
+
+    def test_downloads_non_ascii_runtime_paths(self) -> None:
+        write_runtime(self.package, {"references/skills/中文写法.md": "# 方法\n"})
+        self.manifest = build_manifest(self.package, "v-test")
+        (self.remote / "published" / "stable" / "manifest.json").write_text(
+            json.dumps(self.manifest), encoding="utf-8"
+        )
+        with self.remote_loader():
+            result = load_latest.run()
+        self.assertTrue(
+            (Path(result["runtime_dir"]) / "references" / "skills" / "中文写法.md").is_file()
+        )
 
     def test_loader_cli_emits_exactly_one_json_line(self) -> None:
         stream = io.StringIO()
