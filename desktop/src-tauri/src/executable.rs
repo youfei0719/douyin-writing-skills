@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 fn executable_names(command: &str) -> Vec<String> {
@@ -108,6 +109,19 @@ pub fn require_executable(command: &str) -> Result<PathBuf, String> {
     })
 }
 
+/// Finder-launched macOS apps do not inherit the user's shell PATH.  Preserve
+/// known tool locations so Python wrappers such as mlx_whisper can invoke
+/// ffmpeg internally after the desktop app has resolved it successfully.
+pub fn child_process_path() -> OsString {
+    let mut directories = platform_directories();
+    if let Some(path) = std::env::var_os("PATH") {
+        directories.extend(std::env::split_paths(&path));
+    }
+    directories.sort();
+    directories.dedup();
+    std::env::join_paths(directories).unwrap_or_else(|_| OsString::new())
+}
+
 pub fn resolve_browser_executable() -> Option<PathBuf> {
     #[cfg(target_os = "macos")]
     {
@@ -183,5 +197,15 @@ mod tests {
     #[test]
     fn browser_resolution_never_returns_a_missing_path() {
         assert!(resolve_browser_executable().is_none_or(|path| path.is_file()));
+    }
+
+    #[test]
+    fn child_process_path_includes_platform_tool_directories() {
+        let path = child_process_path();
+        assert!(!path.is_empty());
+        let directories = std::env::split_paths(&path).collect::<Vec<_>>();
+        assert!(platform_directories()
+            .iter()
+            .any(|directory| directories.contains(directory)));
     }
 }
