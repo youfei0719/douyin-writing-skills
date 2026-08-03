@@ -1,7 +1,7 @@
 use crate::audit;
 use crate::db::DesktopDb;
 use crate::douyin_browser;
-use crate::executable::require_executable;
+use crate::executable::{child_process_path, require_executable};
 use crate::settings::{api_client, load_settings, proxy_route, read_secret, uses_local_mlx_asr, WorkbenchSettings};
 use chrono::{TimeZone, Utc};
 use regex::Regex;
@@ -72,7 +72,10 @@ async fn run_command(
 ) -> Result<std::process::Output, String> {
     let executable = require_executable(command)?;
     let mut child = Command::new(&executable);
-    child.args(args).kill_on_drop(true);
+    child
+        .args(args)
+        .env("PATH", child_process_path())
+        .kill_on_drop(true);
     let output = timeout(Duration::from_secs(seconds), child.output())
         .await
         .map_err(|_| format!("{command} 处理超时"))?
@@ -451,6 +454,13 @@ fn summarize_process_output(stdout: &[u8], stderr: &[u8]) -> String {
         .filter(|line| !line.is_empty())
         .filter(|line| !line.starts_with("Fetching ") && !line.contains("frames/s"))
         .collect::<Vec<_>>();
+    if lines
+        .iter()
+        .rev()
+        .any(|line| line.contains("FileNotFoundError") && line.contains("ffmpeg"))
+    {
+        return "本机 MLX Whisper 找不到 ffmpeg 命令".to_string();
+    }
     if lines.is_empty() {
         return String::new();
     }
