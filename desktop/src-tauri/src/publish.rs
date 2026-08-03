@@ -339,6 +339,16 @@ async fn commit_and_push(
     remote: &str,
     branch: &str,
 ) -> Result<String, String> {
+    let remote = if remote.trim().is_empty() {
+        "origin"
+    } else {
+        remote
+    };
+    let branch = if branch.trim().is_empty() {
+        "main"
+    } else {
+        branch
+    };
     let paths = vec![
         format!("published/packages/{version}"),
         "published/stable/manifest.json".into(),
@@ -369,21 +379,31 @@ async fn commit_and_push(
         .await?;
     }
     if sync_mode == "github" {
-        let remote = if remote.trim().is_empty() {
-            "origin"
-        } else {
-            remote
-        };
-        let branch = if branch.trim().is_empty() {
-            "main"
-        } else {
-            branch
-        };
+        let dirty = command_output("git", &["status".into(), "--porcelain".into()], Some(repository)).await?;
+        if !dirty.trim().is_empty() {
+            return Err("发布仓库存在未提交的其他改动，已停止远端同步以保护这些改动。请先提交、暂存或还原它们后重试。".into());
+        }
+        command_output(
+            "git",
+            &["fetch".into(), "--prune".into(), remote.into(), branch.into()],
+            Some(repository),
+        )
+        .await?;
+        let upstream = format!("{remote}/{branch}");
+        if let Err(error) = command_output(
+            "git",
+            &["rebase".into(), upstream],
+            Some(repository),
+        )
+        .await
+        {
+            let _ = command_output("git", &["rebase".into(), "--abort".into()], Some(repository)).await;
+            return Err(format!("远端更新无法自动整合，已中止 rebase 且保留本地发布提交：{error}"));
+        }
         command_output(
             "git",
             &[
                 "push".into(),
-                "-u".into(),
                 remote.into(),
                 format!("HEAD:{branch}"),
             ],
@@ -513,7 +533,7 @@ mod tests {
         .await
         .unwrap();
         let candidate = json!({
-            "sourceCount": 3,
+            "sourceCount": 1,
             "modelEvaluation": {"status": "passed", "score": 90},
             "humanReview": {"status": "approved"}
         });

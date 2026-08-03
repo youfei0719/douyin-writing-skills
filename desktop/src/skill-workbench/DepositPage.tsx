@@ -7,20 +7,19 @@ import {
   LoaderCircle,
   Link2,
   LockKeyhole,
-  Save,
   ShieldCheck,
   Sparkles,
   Upload,
 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { DepositSession, LocalCandidate, SourceMode, StructureDraft, TranscriptProofreadResult } from "./types"
+import type { DepositSession, SourceMode, TranscriptProofreadResult } from "./types"
 
 const stageCopy = {
   source: { title: "识别授权来源", idle: "等待输入可验证来源" },
   transcript: { title: "提取真实稿件", idle: "没有真实稿件前不拆解" },
   proofread: { title: "AI 校对并确认稿件", idle: "等待真实稿件" },
   structure: { title: "拆解写作结构", idle: "等待真实稿件" },
-  save: { title: "人工复核并保存", idle: "逐项复核结构后才可保存" },
+  save: { title: "自动建立候选并评测", idle: "等待结构拆解完成" },
 }
 
 function Step({
@@ -73,7 +72,6 @@ function ProofreadReview({ review, onConfirm }: { review: TranscriptProofreadRes
 
 export function DepositPage({
   session,
-  targetCandidate,
   notice,
   processing,
   progressMessage,
@@ -85,13 +83,9 @@ export function DepositPage({
   onUpdateTranscript,
   onProofread,
   onFinalizeProofread,
-  onAnalyze,
-  onUpdateDraft,
-  onSaveCandidate,
   onReset,
 }: {
   session: DepositSession
-  targetCandidate: LocalCandidate | null
   notice: string | null
   processing: boolean
   progressMessage: string | null
@@ -99,13 +93,10 @@ export function DepositPage({
   analyzing: boolean
   onRecognizeLink: (value: string) => void
   onImportMedia: (file?: File) => void
-  onUseTranscript: (transcript: string, sourceLabel: string) => void
+  onUseTranscript: (transcript: string, sourceLabel: string) => void | Promise<void>
   onUpdateTranscript: (transcript: string) => void
   onProofread: () => void
   onFinalizeProofread: (transcript: string) => void
-  onAnalyze: () => void
-  onUpdateDraft: (patch: Partial<StructureDraft>) => void
-  onSaveCandidate: () => void
   onReset: () => void
 }) {
   const [mode, setMode] = useState<SourceMode>("douyin_link")
@@ -113,7 +104,6 @@ export function DepositPage({
   const [transcript, setTranscript] = useState("")
   const [sourceLabel, setSourceLabel] = useState("")
   const [authorized, setAuthorized] = useState(false)
-  const [reviewConfirmed, setReviewConfirmed] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const stage = session.stage
   const sourceDone = stage !== "awaiting_source"
@@ -127,9 +117,6 @@ export function DepositPage({
       : stageCopy.source.idle,
     [session.source],
   )
-  const saveLabel = targetCandidate
-    ? `合并为第 ${Math.min(targetCandidate.sourceCount + 1, 3)} 份证据`
-    : "保存为候选 Skill"
   const activeProcess = processing ? "media" : proofreading ? "proofread" : analyzing ? "structure" : null
 
   const selectLocalMedia = () => {
@@ -139,12 +126,6 @@ export function DepositPage({
 
   return (
     <section className="deposit-page">
-      {targetCandidate ? (
-        <div className="continuation-banner">
-          <div><strong>正在为“{targetCandidate.name}”补充证据</strong><span>当前 {targetCandidate.sourceCount}/3；新来源会重新触发模型评测与人工主审。</span></div>
-          <button type="button" className="text-button" onClick={onReset}>取消补证</button>
-        </div>
-      ) : null}
       {notice ? <div className="inline-notice" role="status"><AlertCircle size={15} />{notice}</div> : null}
       {processing && progressMessage ? <div className="inline-notice is-processing" role="status"><Sparkles size={15} />{progressMessage}</div> : null}
       <div className="deposit-grid">
@@ -177,11 +158,11 @@ export function DepositPage({
 
           {mode === "verified_transcript" ? (
             <div className="transcript-input">
-              <label>来源名称或链接<input aria-label="来源名称或链接" value={sourceLabel} onChange={(event) => setSourceLabel(event.target.value)} placeholder="用于区分独立授权来源" /></label>
+              <label>来源名称或链接<input aria-label="来源名称或链接" value={sourceLabel} onChange={(event) => setSourceLabel(event.target.value)} placeholder="用于识别本条授权稿件" /></label>
               <label>经授权的真实稿件<textarea aria-label="经授权的真实稿件" rows={9} value={transcript} onChange={(event) => setTranscript(event.target.value)} placeholder="粘贴完整、可追溯的真实稿件。这里不是补写标题或摘要的入口。" /></label>
               <label className="authorization-check">
                 <input type="checkbox" checked={authorized} onChange={(event) => setAuthorized(event.target.checked)} />
-                <span><strong>我确认这是真实稿件且来源已获授权</strong><small>系统会保存来源指纹并拒绝重复证据。</small></span>
+                <span><strong>我确认这是真实稿件且来源已获授权</strong><small>系统会记录来源指纹，避免同一稿件被重复保存。</small></span>
               </label>
               <button type="button" className="primary-command" disabled={!authorized || sourceLabel.trim().length < 3 || transcript.trim().length < 40} onClick={() => onUseTranscript(transcript, sourceLabel)}><ShieldCheck size={15} />确认真实稿件</button>
             </div>
@@ -190,7 +171,7 @@ export function DepositPage({
           {stage === "transcript_blocked" ? (
             <div className="boundary-alert is-danger"><AlertCircle size={16} /><div><strong>本次停止拆解</strong><p>来源已经识别，但当前没有可验证的真实稿件。系统不会用标题、描述或手写摘要伪装分析。</p></div></div>
           ) : (
-            <div className="boundary-alert"><ShieldCheck size={16} /><div><strong>真实性门禁</strong><p>没有真实稿件就不会进入结构拆解；同一来源不会重复计数。</p></div></div>
+            <div className="boundary-alert"><ShieldCheck size={16} /><div><strong>真实性门禁</strong><p>没有真实稿件就不会进入结构拆解；每条稿件独立沉淀为一个 Skill。</p></div></div>
           )}
         </section>
 
@@ -204,13 +185,13 @@ export function DepositPage({
               {transcriptDone ? <label className="transcript-editor"><span>真实稿件，可先手动整理段落</span><textarea aria-label="提取真实稿件" rows={12} value={session.transcript} disabled={proofreadDone || structureDone} onChange={(event) => onUpdateTranscript(event.target.value)} /></label> : stage === "source_verified" ? <p>来源已校验，正在等待真实下载、音频提取和转写结果；失败时会停在本步骤。</p> : null}
             </Step>
             <Step title={stageCopy.proofread.title} detail={proofreadDone && hasProofreadRecord ? "校对稿已由人工确认" : structureDone ? "历史结构稿，未记录校对建议" : proofreading ? "正在分析错别字、语义和段落" : session.proofread ? "请逐项确认校对建议" : transcriptDone ? "真实稿件已就绪，需先经 AI 校对" : stageCopy.proofread.idle} state={proofreadDone || structureDone ? "done" : proofreading ? "active" : session.proofread || transcriptDone ? "ready" : "waiting"}>
-              {transcriptDone && !proofreadDone && !session.proofread ? <button type="button" className="secondary-command" disabled={proofreading} onClick={onProofread}><Sparkles size={14} />{proofreading ? "AI 正在校对..." : "调用 AI 校对错别字和语义"}</button> : session.proofread && !proofreadDone ? <ProofreadReview review={session.proofread} onConfirm={onFinalizeProofread} /> : null}
+              {transcriptDone && !proofreadDone && !session.proofread ? <button type="button" className="secondary-command" disabled={proofreading} onClick={onProofread}><Sparkles size={14} />{proofreading ? "AI 正在校对..." : "重新运行 AI 校对"}</button> : session.proofread && !proofreadDone ? <ProofreadReview review={session.proofread} onConfirm={onFinalizeProofread} /> : null}
             </Step>
-            <Step title={stageCopy.structure.title} detail={structureDone ? "开头、推进、收束与风险边界已形成可编辑草稿" : analyzing ? "正在根据已确认稿件拆解" : proofreadDone ? "校对稿已就绪，可以开始结构拆解" : stageCopy.structure.idle} state={structureDone ? "done" : analyzing ? "active" : proofreadDone ? "ready" : "waiting"}>
-              {proofreadDone && !structureDone ? <button type="button" className="secondary-command" disabled={analyzing} onClick={() => { setReviewConfirmed(false); onAnalyze() }}><Sparkles size={14} />{analyzing ? "模型正在拆解..." : "调用模型拆解写作结构"}</button> : session.draft ? <p>{session.draft.purpose}</p> : null}
+            <Step title={stageCopy.structure.title} detail={structureDone ? "已从样本抽象为跨题材写作机制" : analyzing ? "正在根据已确认稿件拆解" : proofreadDone ? "正在准备结构拆解" : stageCopy.structure.idle} state={structureDone ? "done" : analyzing ? "active" : proofreadDone ? "active" : "waiting"}>
+              {proofreadDone && !structureDone ? <p>{analyzing ? "模型正在自动拆解已确认稿件。" : "正在准备结构拆解。"}</p> : session.draft ? <p>{session.draft.purpose}</p> : null}
             </Step>
-            <Step title={stageCopy.save.title} detail={stage === "candidate_saved" ? (targetCandidate ? "新来源已合并，旧评测与主审已失效" : "候选已保存，继续积累至少 3 个授权来源") : structureDone ? "编辑草稿并确认风险边界后保存" : stageCopy.save.idle} state={stage === "candidate_saved" ? "done" : structureDone ? "ready" : "waiting"}>
-              {structureDone && stage !== "candidate_saved" ? <button type="button" className="secondary-command" disabled={!reviewConfirmed} onClick={onSaveCandidate}><Save size={14} />{saveLabel}</button> : null}
+            <Step title={stageCopy.save.title} detail={stage === "candidate_saved" ? "候选已建立，模型评测会自动完成" : structureDone ? "正在建立候选并提交模型评测" : stageCopy.save.idle} state={stage === "candidate_saved" ? "done" : structureDone ? "active" : "waiting"}>
+              {stage === "candidate_saved" ? <p>候选已保存在本机 Skill 库。评测通过后，只需进行一次最终发布确认。</p> : null}
             </Step>
           </div>
         </section>
@@ -218,15 +199,15 @@ export function DepositPage({
         <section className="work-panel result-panel">
           <header><h2>可复用写作能力</h2><p>主产出是团队以后能复用的文本结构，不是本次视频摘要。</p></header>
           {session.draft ? (
-            <div className="draft-preview is-editing">
-              <div className="draft-heading"><span><Sparkles size={15} /></span><div><strong>{session.draft.name}</strong><small>{stage === "candidate_saved" ? "候选证据已保存" : "待人工复核"} · 本次来源 1 份</small></div></div>
-              <label><span>Skill 名称</span><input aria-label="Skill 名称" value={session.draft.name} onChange={(event) => { setReviewConfirmed(false); onUpdateDraft({ name: event.target.value }) }} /></label>
-              <label><span>解决什么问题</span><textarea aria-label="解决什么问题" rows={3} value={session.draft.purpose} onChange={(event) => { setReviewConfirmed(false); onUpdateDraft({ purpose: event.target.value }) }} /></label>
-              <label><span>开头</span><textarea aria-label="开头结构" rows={3} value={session.draft.hook} onChange={(event) => { setReviewConfirmed(false); onUpdateDraft({ hook: event.target.value }) }} /></label>
-              <label><span>推进</span><textarea aria-label="推进结构" rows={4} value={session.draft.progression} onChange={(event) => { setReviewConfirmed(false); onUpdateDraft({ progression: event.target.value }) }} /></label>
-              <label><span>收束</span><textarea aria-label="收束结构" rows={3} value={session.draft.ending} onChange={(event) => { setReviewConfirmed(false); onUpdateDraft({ ending: event.target.value }) }} /></label>
-              <label className="risk-section"><span>风险边界</span><textarea aria-label="风险边界" rows={5} value={session.draft.riskBoundary} onChange={(event) => { setReviewConfirmed(false); onUpdateDraft({ riskBoundary: event.target.value }) }} /></label>
-              <label className="review-confirmation"><input type="checkbox" checked={reviewConfirmed} onChange={(event) => setReviewConfirmed(event.target.checked)} /><span><strong>我已逐项复核结构和风险边界</strong><small>保存后仍是候选；达到 3 个独立来源后才进入模型评测与主审。</small></span></label>
+            <div className="draft-preview">
+              <div className="draft-heading"><span><Sparkles size={15} /></span><div><strong>{session.draft.name}</strong><small>{stage === "candidate_saved" ? "已自动建立候选并进入评测" : "正在自动建立候选"} · 本次来源 1 份</small></div></div>
+              <div className="draft-readonly">
+                <section><span>解决什么问题</span><p>{session.draft.purpose}</p></section>
+                <section><span>开头</span><p>{session.draft.hook}</p></section>
+                <section><span>推进</span><p>{session.draft.progression}</p></section>
+                <section><span>收束</span><p>{session.draft.ending}</p></section>
+                <section className="risk-section"><span>风险边界</span><p>{session.draft.riskBoundary}</p></section>
+              </div>
             </div>
           ) : (
             <div className="result-empty"><FileCheck2 size={26} /><strong>还没有 Skill 草稿</strong><p>真实稿件准备完成后，系统会拆解文本结构、可借鉴写法和复用边界。</p></div>

@@ -5,10 +5,7 @@ import { candidateGates } from "./workflow"
 const VERSION_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 
 function referenceMarkdown(candidate: LocalCandidate) {
-  const evidence = candidate.sources
-    .map((item, index) => `${index + 1}. ${item.source.label} (${item.source.mode}, ${item.fingerprint})`)
-    .join("\n")
-  return `# ${candidate.name}\n\n## 解决什么问题\n\n${candidate.purpose}\n\n## 开头\n\n${candidate.hook}\n\n## 推进\n\n${candidate.progression}\n\n## 收束\n\n${candidate.ending}\n\n## 风险边界\n\n${candidate.riskBoundary}\n\n## 质量证据\n\n- 授权来源：${candidate.sourceCount}\n- 模型评测：${candidate.modelEvaluation?.score ?? 0} / 100 (${candidate.modelEvaluation?.evaluator ?? "未记录"})\n- 人工主审：${candidate.humanReview?.reviewer ?? "未记录"}\n\n${evidence}\n`
+  return `# ${candidate.name}\n\n## 解决什么问题\n\n${candidate.purpose}\n\n## 开头\n\n${candidate.hook}\n\n## 推进\n\n${candidate.progression}\n\n## 收束\n\n${candidate.ending}\n\n## 风险边界\n\n${candidate.riskBoundary}\n\n## 质量证据摘要\n\n- 已确认授权来源数量：${candidate.sourceCount}\n- 模型评测：${candidate.modelEvaluation?.score ?? 0} / 100\n- 最终发布确认：已完成\n\n发布包不包含来源标题、链接、来源指纹、真实稿件、媒体或用户身份。\n`
 }
 
 export function suggestedReleaseVersion(candidate: LocalCandidate) {
@@ -33,7 +30,7 @@ export function buildReleasePack(candidate: LocalCandidate, version: string): Re
     quality_score: candidate.modelEvaluation.score,
     source_count: candidate.sourceCount,
     created_at: candidate.updatedAt,
-    hotspot_types: ["结构沉淀", "多来源验证", "人工主审"],
+    hotspot_types: ["结构沉淀", "单源可复核", "人工主审"],
     solves_problems: [candidate.purpose],
     match_signals: [candidate.hook, candidate.progression],
     applicable_scenes: [candidate.purpose],
@@ -43,7 +40,6 @@ export function buildReleasePack(candidate: LocalCandidate, version: string): Re
     risk_boundary: candidate.riskBoundary,
     reference: referenceFile,
     reference_file: referenceFile,
-    fingerprint: candidate.sources.map((item) => item.fingerprint).join("").slice(0, 20),
   }
   const files = { ...repositorySkillData.runtimeFiles }
   files["references/skills.json"] = `${JSON.stringify({
@@ -61,9 +57,8 @@ export function buildReleasePack(candidate: LocalCandidate, version: string): Re
       id: candidate.id,
       name: candidate.name,
       sourceCount: candidate.sourceCount,
-      sourceLabels: candidate.sources.map((item) => item.source.label),
-      modelEvaluation: candidate.modelEvaluation,
-      humanReview: candidate.humanReview,
+      qualityScore: candidate.modelEvaluation.score,
+      evaluatedAt: candidate.modelEvaluation.evaluatedAt,
     },
     files,
   }

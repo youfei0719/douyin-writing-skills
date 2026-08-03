@@ -14,6 +14,7 @@
   --sw-warning-soft: #fff7e3;
 }
 
+*, *::before, *::after { box-sizing: border-box; }
 body { min-width: 0; min-height: 100vh; overflow: hidden; background: var(--sw-bg); }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid #3f9d8b; outline-offset: 2px; }
 
@@ -21,6 +22,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .skill-sidebar { display: flex; min-height: 0; flex-direction: column; border-right: 1px solid var(--sw-border); background: #fff; padding: 14px 10px 12px; }
 .skill-brand { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 5px 12px; border-bottom: 1px solid var(--sw-border); }
 .brand-mark { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 6px; background: #173d37; color: #9bd3c5; }
+.brand-mark img { display: block; width: 100%; height: 100%; }
 .skill-brand strong, .skill-brand small { display: block; }
 .skill-brand strong { font-size: 13px; line-height: 18px; }
 .skill-brand small { color: var(--sw-muted); font-size: 9px; line-height: 13px; }
@@ -36,7 +38,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .main-path p { margin: 0; padding: 0 7px; color: #4f5d62; font-size: 9px; line-height: 15px; }
 
 .skill-main { min-width: 0; min-height: 0; overflow: hidden; }
-.skill-main > main { height: calc(100vh - 64px); overflow: auto; }
+.skill-main > main { height: calc(100vh - 64px); overflow-x: hidden; overflow-y: auto; }
 .asset-header { display: grid; min-height: 64px; grid-template-columns: minmax(330px, 1fr) auto auto; align-items: center; gap: 16px; border-bottom: 1px solid var(--sw-border); background: #fff; padding: 8px 16px; }
 .asset-header > div:first-child span, .asset-header > div:first-child strong { display: block; }
 .asset-header > div:first-child span { color: var(--sw-faint); font-size: 8px; }
@@ -50,7 +52,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .team-account small { color: var(--sw-muted); font-size: 8px; }
 
 .deposit-page { min-height: 100%; padding: 14px; }
-.continuation-banner, .inline-notice { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; border: 1px solid #c7ddd8; border-radius: 5px; background: #f1f8f6; color: #42544f; padding: 9px 11px; font-size: 9px; }
+.continuation-banner, .inline-notice { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; border: 1px solid #c7ddd8; border-radius: 5px; background: #f1f8f6; color: #42544f; padding: 9px 11px; font-size: 9px; overflow-wrap: anywhere; }
 .continuation-banner { justify-content: space-between; }
 .continuation-banner strong, .continuation-banner span { display: block; }
 .continuation-banner span { margin-top: 2px; color: var(--sw-muted); font-size: 8px; }
@@ -160,6 +162,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .result-empty strong { margin-top: 9px; color: #4c585e; font-size: 11px; }
 .result-empty p { max-width: 280px; margin: 4px 0 0; color: var(--sw-muted); font-size: 9px; line-height: 15px; }
 .draft-preview { padding: 12px; }
+.draft-readonly { display: grid; gap: 10px; margin-top: 12px; }
+.draft-readonly section { padding-top: 10px; border-top: 1px solid var(--sw-border); }
+.draft-readonly section:first-child { padding-top: 0; border-top: 0; }
+.draft-readonly span { color: var(--sw-faint); font-size: 8px; font-weight: 700; }
+.draft-readonly p { margin: 4px 0 0; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.draft-readonly .risk-section p { color: #76561d; }
 .draft-heading { display: flex; align-items: center; gap: 9px; border-bottom: 1px solid var(--sw-border); padding-bottom: 11px; }
 .draft-heading > span { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 5px; background: var(--sw-accent-soft); color: var(--sw-accent); }
 .draft-heading strong, .draft-heading small { display: block; }
@@ -279,6 +287,29 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .release-result { display: flex; align-items: flex-start; gap: 7px; border-radius: 4px; background: var(--sw-accent-soft); color: var(--sw-accent); padding: 8px; }
 .release-result strong, .release-result code { display: block; }
 .release-result code { margin-top: 3px; overflow-wrap: anywhere; color: #49635d; font-size: 7px; }
+.remediation-form { display: grid; gap: 9px; border: 1px solid #d9cda6; border-radius: 5px; background: #fffdf7; padding: 10px; }
+.remediation-form > header { display: flex; align-items: flex-start; gap: 8px; }
+.remediation-form > header > svg { flex: 0 0 auto; color: #8b6b20; }
+.remediation-form h4 { margin: 0; }
+.remediation-form header p { margin: 3px 0 0; color: #6d6249; font-size: 8px; line-height: 13px; }
+.remediation-form > .secondary-command { justify-self: start; }
+.remediation-draft { display: grid; gap: 9px; min-width: 0; border-top: 1px solid #e5ddc3; padding-top: 10px; }
+.remediation-intent { display: flex; align-items: flex-start; gap: 7px; border-left: 3px solid #c29b35; background: #fff9e9; padding: 8px; }
+.remediation-intent svg { flex: 0 0 auto; color: #917021; }
+.remediation-intent strong, .remediation-intent p, .remediation-intent small { display: block; }
+.remediation-intent strong, .remediation-changes strong { color: #5c4b22; font-size: 9px; }
+.remediation-intent p { margin: 3px 0 0; color: #665939; font-size: 8px; line-height: 13px; }
+.remediation-intent small { margin-top: 4px; color: #887d62; font-size: 7px; }
+.remediation-changes { min-width: 0; }
+.remediation-changes ul { display: grid; gap: 3px; margin: 5px 0 0; padding-left: 17px; color: #665939; font-size: 8px; line-height: 13px; }
+.remediation-changes li { overflow-wrap: anywhere; }
+.remediation-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.remediation-fields label { display: grid; min-width: 0; gap: 4px; color: #4f5c62; font-size: 8px; font-weight: 650; }
+.remediation-fields label:first-child { grid-column: 1 / -1; }
+.remediation-fields input, .remediation-fields textarea { box-sizing: border-box; width: 100%; min-width: 0; resize: vertical; border: 1px solid var(--sw-border-strong); border-radius: 4px; background: #fff; color: var(--sw-text); padding: 7px 8px; font-size: 9px; line-height: 14px; }
+.remediation-command { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid #e5ddc3; padding-top: 9px; }
+.remediation-command p { min-width: 0; margin: 0; color: #6d6249; font-size: 8px; line-height: 13px; }
+.remediation-command .primary-command { flex: 0 0 auto; }
 .spin { animation: sw-spin 1s linear infinite; }
 @keyframes sw-spin { to { transform: rotate(360deg); } }
 
@@ -366,8 +397,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
   .team-account { display: none; }
   .deposit-grid { grid-template-columns: minmax(300px, 1fr) minmax(285px, 1fr); }
   .result-panel { grid-column: 1 / -1; }
-  .skill-asset > summary, .skill-asset.candidate, .candidate-workspace > summary { min-width: 820px; }
-  .skill-asset-list { overflow-x: auto; }
+  .skill-asset > summary, .skill-asset.candidate, .candidate-workspace > summary { min-width: 0; }
+  .skill-asset-list { overflow: hidden; }
   .settings-grid { grid-template-columns: repeat(2, minmax(160px, 1fr)); }
 }
 
@@ -411,25 +442,50 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .nav-group button strong, .asset-header > div:first-child strong, .team-account strong, .workflow-rail > div > span, .workflow-rail small, .authorization-check strong, .boundary-alert strong, .deposit-step summary strong, .proofread-heading strong, .result-empty strong, .draft-heading strong, .review-confirmation strong, .skill-asset h3, .candidate-workspace h3, .candidate-detail h4, .gate-checklist strong, .diagnostic-list h2, .diagnostic-list article > strong, .settings-title strong, .tool-status-grid strong { font-size: 14px; }
 .nav-group button em, .workflow-rail > div > span, .deposit-step summary em, .proofread-heading > span, .draft-preview.is-editing > label > span, .review-confirmation small, .skill-asset small, .candidate-workspace p, .candidate-workspace small, .candidate-workspace time, .evidence-list strong, .review-form > label, .release-form > label, .form-row label, .diagnostic-overview span, .diagnostic-overview small, .runtime-log-detail dt, .runtime-log-detail dd, .settings-grid label, .settings-field, .provider-model-select, .settings-title span, .boundary-table header p { font-size: 12px; }
 .source-form textarea, .transcript-input textarea, .transcript-input input[type="text"], .transcript-input > label > input, .transcript-editor textarea, .proofread-transcript textarea, .draft-preview.is-editing input[type="text"], .draft-preview.is-editing > label > input:not([type="checkbox"]), .draft-preview.is-editing textarea, .review-form input, .review-form textarea, .release-form input, .settings-grid input, .settings-grid select, .provider-model-select select { font-size: 14px; line-height: 1.55; }
+.remediation-form header p, .remediation-intent p, .remediation-changes ul, .remediation-command p, .remediation-fields label { font-size: 12px; }
+.remediation-intent strong, .remediation-changes strong { font-size: 13px; }
+.remediation-intent small { font-size: 11px; }
+.remediation-fields input, .remediation-fields textarea { font-size: 14px; line-height: 1.55; }
 .primary-command, .secondary-command { min-height: 38px; padding-inline: 14px; }
 .source-modes button { min-height: 36px; }
-.deposit-grid { gap: 14px; grid-template-columns: minmax(360px, 1.04fr) minmax(330px, .92fr) minmax(360px, 1fr); }
+.deposit-grid { gap: 14px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .work-panel > header { min-height: 72px; padding: 14px 15px 12px; }
 .source-form, .transcript-input { gap: 12px; padding: 15px; }
 .deposit-step summary { min-height: 62px; padding: 10px 11px; }
 .settings-grid { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
 .settings-grid input, .settings-grid select, .provider-model-select select { height: 38px; }
 
-@media (max-width: 1280px) {
-  .deposit-grid { grid-template-columns: minmax(360px, 1.05fr) minmax(320px, .95fr); }
+@media (max-width: 1500px) {
+  .deposit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .result-panel { grid-column: 1 / -1; }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 1080px) {
   .asset-header { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding-inline: 12px; }
   .asset-header > div:first-child strong { white-space: normal; }
   .header-flow { display: none; }
   .deposit-grid { grid-template-columns: minmax(0, 1fr); }
   .result-panel { grid-column: auto; }
   .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.asset-header, .source-panel > header, .work-panel > header, .continuation-banner, .inline-notice, .candidate-workspace > summary, .skill-asset > summary { min-width: 0; }
+.asset-header > div:first-child, .work-panel > header > div, .continuation-banner > div, .candidate-workspace > summary > div, .skill-asset > summary > div { min-width: 0; }
+.work-panel, .candidate-workspace, .skill-asset, .diagnostic-list article, .boundary-table > div { overflow-wrap: anywhere; }
+.inline-notice { align-items: flex-start; line-height: 1.45; }
+.inline-notice svg { margin-top: 2px; }
+.source-modes button, .primary-command, .secondary-command { min-width: 0; white-space: normal; }
+.source-modes button { text-align: center; }
+.candidate-workspace > summary, .skill-asset > summary { grid-template-columns: minmax(90px, .75fr) minmax(0, 1.75fr) minmax(0, .8fr) minmax(76px, auto); }
+
+@media (max-width: 720px) {
+  .asset-header { grid-template-columns: minmax(0, 1fr); }
+  .team-account { display: none; }
+  .source-modes { grid-template-columns: 1fr; }
+  .source-modes button { justify-content: flex-start; padding-inline: 10px; }
+  .candidate-workspace > summary, .skill-asset > summary { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  .candidate-workspace time, .skill-asset time { text-align: left; }
+  .remediation-fields { grid-template-columns: minmax(0, 1fr); }
+  .remediation-command { align-items: stretch; flex-direction: column; }
+  .remediation-command .primary-command { width: 100%; }
 }

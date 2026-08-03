@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { DepositPage } from "./DepositPage"
 import { DiagnosticsPage } from "./DiagnosticsPage"
 import { LibraryPage } from "./LibraryPage"
-import { buildReleasePack } from "./releasePack"
+import { buildReleasePack, suggestedReleaseVersion } from "./releasePack"
 import { WorkbenchShell } from "./Shell"
 import { skillWorkbenchBridge } from "./skillWorkbenchBridge"
 import type {
@@ -12,17 +12,17 @@ import type {
   LocalCandidate,
   RuntimeHealth,
   SourceRecord,
-  StructureDraft,
+  StructureRemediation,
   WorkbenchPage,
 } from "./types"
 import {
+  applyCandidateRemediation,
   applyModelStructure,
   createSourceSession,
   markCandidateExported,
   recordHumanReview,
   recordModelEvaluation,
   saveCandidateFromSession,
-  updateStructureDraft,
 } from "./workflow"
 import "./skill-workbench.css"
 
@@ -45,7 +45,7 @@ function formatTranscript(value: string) {
   return paragraphs.join("\n\n")
 }
 
-function emptySession(targetCandidateId: string | null = null): DepositSession {
+function emptySession(): DepositSession {
   return {
     stage: "awaiting_source",
     source: null,
@@ -53,7 +53,6 @@ function emptySession(targetCandidateId: string | null = null): DepositSession {
     transcriptQuality: "unavailable",
     proofread: null,
     draft: null,
-    targetCandidateId,
     events: [],
   }
 }
@@ -71,6 +70,8 @@ export default function SkillWorkbench() {
   const [analyzing, setAnalyzing] = useState(false)
   const [proofreading, setProofreading] = useState(false)
   const [evaluatingCandidateId, setEvaluatingCandidateId] = useState<string | null>(null)
+  const [remediatingCandidateId, setRemediatingCandidateId] = useState<string | null>(null)
+  const [remediationDrafts, setRemediationDrafts] = useState<Record<string, StructureRemediation>>({})
   const [publishingCandidateId, setPublishingCandidateId] = useState<string | null>(null)
   const [diagnosticLogs, setDiagnosticLogs] = useState<DiagnosticLog[]>([])
   const [logsRefreshing, setLogsRefreshing] = useState(false)
@@ -137,14 +138,25 @@ export default function SkillWorkbench() {
     return () => dispose?.()
   }, [])
 
-  const targetCandidate = useMemo(
-    () => candidates.find((candidate) => candidate.id === session.targetCandidateId) ?? null,
-    [candidates, session.targetCandidateId],
-  )
-
   const useSource = (source: SourceRecord, stage: DepositSession["stage"], transcript = "") => {
     setNotice(null)
-    setSession(createSourceSession(source, stage, transcript, session.targetCandidateId))
+    setSession(createSourceSession(source, stage, transcript))
+  }
+
+  const requestProofread = async (transcript: string) => {
+    if (!transcript.trim()) return
+    setProofreading(true)
+    setNotice(null)
+    try {
+      const review = await skillWorkbenchBridge.proofreadTranscript(transcript)
+      setSession((current) => ({ ...current, transcriptQuality: "needs_review", proofread: review, draft: null }))
+      setNotice(review.corrections.length ? `AI 已识别 ${review.corrections.length} 处可确认修改，请审核后继续。` : "AI 已完成语义校对和自然分段，请审核稿件后继续。")
+    } catch (error) {
+      setNotice(`文本校对失败：${errorMessage(error)}`)
+    } finally {
+      setProofreading(false)
+      void refreshDiagnosticLogs()
+    }
   }
 
   const recognizeLink = async (value: string) => {
@@ -169,8 +181,10 @@ export default function SkillWorkbench() {
     setMediaProgress("正在校验抖音来源")
     try {
       const result = await skillWorkbenchBridge.processMedia("douyin_link", value)
-      useSource({ ...source, label: result.author ? `${result.title} · ${result.author}` : result.title, value: result.url ?? source.value }, "transcript_ready", formatTranscript(result.transcript))
-      setNotice(`真实稿件已取得（${result.provider}），请先校对文本并确认后再拆解。`)
+      const transcript = formatTranscript(result.transcript)
+      useSource({ ...source, label: result.author ? `${result.title} · ${result.author}` : result.title, value: result.url ?? source.value }, "transcript_ready", transcript)
+      setMediaProgress("真实稿件已取得，正在进行 AI 校对")
+      await requestProofread(transcript)
     } catch (error) {
       useSource(source, "transcript_blocked")
       setNotice(`真实稿件获取失败：${errorMessage(error)}`)
@@ -190,8 +204,10 @@ export default function SkillWorkbench() {
       setMediaProcessing(true)
       setMediaProgress("正在校验本机媒体")
       const result = await skillWorkbenchBridge.processMedia("local_media", source.value)
-      useSource({ ...source, label: result.title }, "transcript_ready", formatTranscript(result.transcript))
-      setNotice(`本机媒体已完成真实转写（${result.provider}），请先校对文本并确认后再拆解。`)
+      const transcript = formatTranscript(result.transcript)
+      useSource({ ...source, label: result.title }, "transcript_ready", transcript)
+      setMediaProgress("真实稿件已取得，正在进行 AI 校对")
+      await requestProofread(transcript)
     } catch (error) {
       setSession((current) => current.source ? { ...current, stage: "transcript_blocked" } : current)
       setNotice(`媒体导入或转写失败：${errorMessage(error)}`)
@@ -203,7 +219,8 @@ export default function SkillWorkbench() {
     }
   }
 
-  const useTranscript = (transcript: string, sourceLabel: string) => {
+  const useTranscript = async (transcript: string, sourceLabel: string) => {
+    const formattedTranscript = formatTranscript(transcript)
     useSource({
       id: `source-${crypto.randomUUID()}`,
       mode: "verified_transcript",
@@ -212,8 +229,10 @@ export default function SkillWorkbench() {
       authorized: true,
       mediaLocalOnly: false,
       createdAt: new Date().toISOString(),
-    }, "transcript_ready", formatTranscript(transcript))
+    }, "transcript_ready", formattedTranscript)
     void recordUiLog({ action: "source.verified_transcript", stage: "confirmation", status: "success", code: "SOURCE_TRANSCRIPT_CONFIRMED", message: "经授权真实稿件已确认", location: "SkillWorkbench.tsx:useTranscript", detail: `仅记录文本长度：${transcript.trim().length} 字。` })
+    setNotice("真实稿件已确认，正在自动进行 AI 校对。")
+    await requestProofread(formattedTranscript)
   }
 
   const updateTranscript = (transcript: string) => {
@@ -228,45 +247,49 @@ export default function SkillWorkbench() {
   }
 
   const proofread = async () => {
-    if (!session.transcript) return
-    setProofreading(true)
-    setNotice(null)
-    try {
-      const review = await skillWorkbenchBridge.proofreadTranscript(session.transcript)
-      setSession((current) => ({ ...current, transcriptQuality: "needs_review", proofread: review, draft: null }))
-      setNotice(review.corrections.length ? `已识别 ${review.corrections.length} 处可确认修改，请逐项确认。` : "未发现可确认的错别字或语义错误；请复核分段后确认。")
-    } catch (error) {
-      setNotice(`文本校对失败：${errorMessage(error)}`)
-    } finally {
-      setProofreading(false)
-      void refreshDiagnosticLogs()
-    }
+    await requestProofread(session.transcript)
   }
 
   const finalizeProofread = (transcript: string) => {
+    const confirmedTranscript = transcript.trim()
+    const source = session.source
     setSession((current) => ({
       ...current,
-      transcript: transcript.trim(),
+      transcript: confirmedTranscript,
       transcriptQuality: "verified",
       stage: "proofread_ready",
       draft: null,
     }))
-    setNotice("校对稿已由人工确认，现在可以调用模型拆解写作结构。")
+    setNotice("校对稿已确认，正在自动拆解写作结构。")
     void recordUiLog({ action: "transcript.proofread", stage: "human_confirmation", status: "success", code: "TRANSCRIPT_PROOFREAD_CONFIRMED", message: "AI 校对稿已由人工确认", location: "SkillWorkbench.tsx:finalizeProofread", detail: `仅记录确认稿长度：${transcript.trim().length} 字。` })
+    void analyze(confirmedTranscript, source)
   }
 
-  const analyze = async () => {
-    if (!session.source || !session.transcript || session.transcriptQuality !== "verified") return
+  const analyze = async (transcript = session.transcript, source = session.source) => {
+    if (!source || !transcript.trim()) return
     setAnalyzing(true)
     setNotice(null)
     try {
       const draft = await skillWorkbenchBridge.analyzeTranscript({
-        title: session.source.label,
-        transcript: session.transcript,
-        sourceUrl: session.source.value,
+        title: source.label,
+        transcript,
+        sourceUrl: source.value,
       })
-      setSession((current) => applyModelStructure(current, draft))
-      setNotice("真实模型已完成结构拆解，请逐项复核后保存。")
+      const structured = applyModelStructure({
+        ...session,
+        source,
+        transcript,
+        transcriptQuality: "verified",
+        stage: "proofread_ready",
+        draft: null,
+      }, draft)
+      const saved = saveCandidateFromSession(structured)
+      if (!saved.ok) throw new Error(saved.message)
+      setCandidates((current) => [saved.candidate, ...current])
+      setSession(saved.session)
+      setNotice("已从样本中抽象出通用写作 Skill，正在自动运行质量评测。")
+      void recordUiLog({ action: "candidate.create", stage: "automatic", status: "success", code: "SKILL_DRAFT_CREATED", message: "通用写作 Skill 草稿已自动建立", location: "SkillWorkbench.tsx:analyze", detail: "来源仅作为写法样本；已进入自动质量评测。" })
+      void runModelEvaluation(saved.candidate.id, saved.candidate)
     } catch (error) {
       setNotice(`结构拆解失败：${errorMessage(error)}`)
     } finally {
@@ -275,40 +298,19 @@ export default function SkillWorkbench() {
     }
   }
 
-  const saveCandidate = () => {
-    const saved = saveCandidateFromSession(session, targetCandidate)
-    if (!saved.ok) {
-      setNotice(saved.message)
-      void recordUiLog({ action: "candidate.save", stage: "validation", status: "error", code: "CANDIDATE_SAVE_BLOCKED", message: "候选 Skill 保存被质量门禁阻止", location: "SkillWorkbench.tsx:saveCandidate", detail: saved.message })
-      return
-    }
-    setCandidates((current) => saved.outcome === "created"
-      ? [saved.candidate, ...current]
-      : current.map((candidate) => candidate.id === saved.candidate.id ? saved.candidate : candidate))
-    setSession(saved.session)
-    setNotice(saved.outcome === "created" ? "候选已保存。请在 Skill 库继续补充独立来源。" : `证据已合并，当前 ${saved.candidate.sourceCount}/3。`)
-    void recordUiLog({ action: "candidate.save", stage: "completed", status: "success", code: saved.outcome === "created" ? "CANDIDATE_CREATED" : "CANDIDATE_EVIDENCE_MERGED", message: saved.outcome === "created" ? "候选 Skill 已保存" : "候选 Skill 已合并独立来源", location: "SkillWorkbench.tsx:saveCandidate", detail: `当前独立来源：${saved.candidate.sourceCount}/3。` })
-  }
-
-  const continueEvidence = (candidate: LocalCandidate) => {
-    setSession(emptySession(candidate.id))
-    setNotice(`正在为“${candidate.name}”补充第 ${candidate.sourceCount + 1} 个独立来源。`)
-    setPage("deposit")
-  }
-
   const updateCandidate = (candidateId: string, update: (candidate: LocalCandidate) => LocalCandidate) => {
     setCandidates((current) => current.map((candidate) => candidate.id === candidateId ? update(candidate) : candidate))
   }
 
-  const runModelEvaluation = async (candidateId: string) => {
-    const candidate = candidates.find((item) => item.id === candidateId)
+  const runModelEvaluation = async (candidateId: string, candidateOverride?: LocalCandidate) => {
+    const candidate = candidateOverride ?? candidates.find((item) => item.id === candidateId)
     if (!candidate) return
     setEvaluatingCandidateId(candidateId)
     setNotice(null)
     try {
       const evaluation = await skillWorkbenchBridge.evaluateCandidate(candidate)
       updateCandidate(candidateId, (current) => recordModelEvaluation(current, evaluation))
-      setNotice(evaluation.status === "passed" ? `模型评测通过：${evaluation.score} 分，等待人工主审。` : `模型评测未通过：${evaluation.score} 分。`)
+      setNotice(evaluation.status === "passed" ? `模型评测通过：${evaluation.score} 分，等待最终发布确认。` : `模型评测未通过：${evaluation.score} 分。`)
     } catch (error) {
       setNotice(`模型评测失败：${errorMessage(error)}`)
     } finally {
@@ -317,23 +319,43 @@ export default function SkillWorkbench() {
     }
   }
 
-  const saveHumanReview = (candidateId: string, review: HumanReview) => {
-    if (!review.reviewer || !review.notes) {
-      setNotice("人工主审必须记录主审人和意见。")
-      void recordUiLog({ action: "candidate.human_review", stage: "validation", status: "error", code: "CANDIDATE_REVIEW_INCOMPLETE", message: "人工主审信息不完整", location: "SkillWorkbench.tsx:saveHumanReview", detail: "主审人和主审意见均为必填项。" })
-      return
+  const generateRemediation = async (candidateId: string) => {
+    const candidate = candidates.find((item) => item.id === candidateId)
+    if (!candidate || candidate.modelEvaluation?.status !== "failed") return
+    setRemediatingCandidateId(candidateId)
+    setNotice(null)
+    try {
+      const remediation = await skillWorkbenchBridge.remediateCandidate(candidate)
+      setRemediationDrafts((current) => ({ ...current, [candidateId]: remediation }))
+      setNotice("AI 已生成去特定化修复草稿，请确认后应用并重新评测。")
+    } catch (error) {
+      setNotice(`AI 去特定化修复失败：${errorMessage(error)}`)
+    } finally {
+      setRemediatingCandidateId(null)
+      void refreshDiagnosticLogs()
     }
-    updateCandidate(candidateId, (candidate) => recordHumanReview(candidate, review))
-    setNotice(review.status === "approved" ? "人工主审已批准，可以生成正式版本候选。" : "主审要求修改，尚不能生成正式版本。")
-    void recordUiLog({ action: "candidate.human_review", stage: "completed", status: "success", code: review.status === "approved" ? "CANDIDATE_REVIEW_APPROVED" : "CANDIDATE_REVIEW_CHANGES_REQUESTED", message: review.status === "approved" ? "人工主审已批准" : "人工主审要求修改", location: "SkillWorkbench.tsx:saveHumanReview", detail: "已保存主审状态；主审内容不写入运行日志。" })
   }
 
-  const exportCandidate = async (candidateId: string, version: string) => {
+  const applyRemediation = (candidateId: string, remediation: StructureRemediation) => {
     const candidate = candidates.find((item) => item.id === candidateId)
+    if (!candidate) return
+    const updated = applyCandidateRemediation(candidate, remediation)
+    updateCandidate(candidateId, () => updated)
+    setRemediationDrafts((current) => {
+      const { [candidateId]: _applied, ...remaining } = current
+      return remaining
+    })
+    setNotice("已应用去特定化修复，正在自动重新运行模型评测。")
+    void recordUiLog({ action: "candidate.remediation", stage: "human_confirmation", status: "success", code: "CANDIDATE_REMEDIATION_APPLIED", message: "AI 去特定化修复已由人工确认应用", location: "SkillWorkbench.tsx:applyRemediation", detail: "候选结构已更新；授权来源保留，旧评测与主审记录已失效。" })
+    void runModelEvaluation(candidateId, updated)
+  }
+
+  const exportCandidate = async (candidateId: string, candidateOverride?: LocalCandidate) => {
+    const candidate = candidateOverride ?? candidates.find((item) => item.id === candidateId)
     if (!candidate) return
     setPublishingCandidateId(candidateId)
     try {
-      const pack = buildReleasePack(candidate, version.trim())
+      const pack = buildReleasePack(candidate, suggestedReleaseVersion(candidate))
       const result = await skillWorkbenchBridge.publishReleaseCandidate(candidate, pack)
       updateCandidate(candidateId, (current) => markCandidateExported(current, pack.version, result.manifestPath))
       setNotice(result.status === "published" ? `stable 已发布到 GitHub：${result.repository}` : `stable 已在本地仓库提交：${result.manifestPath}`)
@@ -343,6 +365,26 @@ export default function SkillWorkbench() {
       setPublishingCandidateId(null)
       void refreshDiagnosticLogs()
     }
+  }
+
+  const confirmAndPublishCandidate = (candidateId: string) => {
+    const candidate = candidates.find((item) => item.id === candidateId)
+    if (!candidate) return
+    if (candidate.modelEvaluation?.status !== "passed" || candidate.modelEvaluation.score < 80) {
+      setNotice("模型评测尚未通过，不能发布 stable Skill。")
+      return
+    }
+    const review: HumanReview = {
+      status: "approved",
+      reviewer: "本机用户",
+      notes: "已在工作台确认通用写作结构、模型评测与风险边界。",
+      reviewedAt: new Date().toISOString(),
+    }
+    const approved = recordHumanReview(candidate, review)
+    updateCandidate(candidateId, () => approved)
+    setNotice("最终发布确认已记录，正在生成并同步 stable Skill。")
+    void recordUiLog({ action: "candidate.publish_confirmation", stage: "human_confirmation", status: "success", code: "CANDIDATE_PUBLISH_CONFIRMED", message: "用户已确认发布 stable Skill", location: "SkillWorkbench.tsx:confirmAndPublishCandidate", detail: "已记录最终确认；不记录 Skill 正文或来源稿件。" })
+    void exportCandidate(candidateId, approved)
   }
 
   const resetDeposit = () => {
@@ -363,8 +405,8 @@ export default function SkillWorkbench() {
 
   return (
     <WorkbenchShell page={page} candidateCount={candidates.length} onPageChange={(nextPage) => { setNotice(null); setPage(nextPage) }}>
-      {page === "deposit" ? <DepositPage session={session} targetCandidate={targetCandidate} notice={notice} processing={mediaProcessing} progressMessage={mediaProgress} proofreading={proofreading} analyzing={analyzing} onRecognizeLink={recognizeLink} onImportMedia={importMedia} onUseTranscript={useTranscript} onUpdateTranscript={updateTranscript} onProofread={proofread} onFinalizeProofread={finalizeProofread} onAnalyze={analyze} onUpdateDraft={(patch: Partial<StructureDraft>) => setSession((current) => updateStructureDraft(current, patch))} onSaveCandidate={saveCandidate} onReset={resetDeposit} /> : null}
-      {page === "library" ? <LibraryPage candidates={candidates} notice={notice} onContinueEvidence={continueEvidence} onRunModelEvaluation={runModelEvaluation} onRecordHumanReview={saveHumanReview} onExport={exportCandidate} evaluatingCandidateId={evaluatingCandidateId} publishingCandidateId={publishingCandidateId} /> : null}
+      {page === "deposit" ? <DepositPage session={session} notice={notice} processing={mediaProcessing} progressMessage={mediaProgress} proofreading={proofreading} analyzing={analyzing} onRecognizeLink={recognizeLink} onImportMedia={importMedia} onUseTranscript={useTranscript} onUpdateTranscript={updateTranscript} onProofread={proofread} onFinalizeProofread={finalizeProofread} onReset={resetDeposit} /> : null}
+      {page === "library" ? <LibraryPage candidates={candidates} notice={notice} onRunModelEvaluation={runModelEvaluation} onGenerateRemediation={generateRemediation} onApplyRemediation={applyRemediation} onPublishConfirmed={confirmAndPublishCandidate} onRetryExport={exportCandidate} evaluatingCandidateId={evaluatingCandidateId} remediatingCandidateId={remediatingCandidateId} remediationDrafts={remediationDrafts} publishingCandidateId={publishingCandidateId} /> : null}
       {page === "diagnostics" ? <DiagnosticsPage candidates={candidates} health={health} refreshing={healthRefreshing} onRefresh={refreshHealth} logs={diagnosticLogs} logsRefreshing={logsRefreshing} onRefreshLogs={() => void refreshDiagnosticLogs()} onClearLogs={() => void clearDiagnosticLogs()} /> : null}
     </WorkbenchShell>
   )

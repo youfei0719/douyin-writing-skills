@@ -5,6 +5,7 @@ import type {
   LocalCandidate,
   ModelEvaluation,
   SourceRecord,
+  StructureRemediation,
   StructureDraft,
 } from "./types"
 
@@ -35,7 +36,6 @@ export function createSourceSession(
   source: SourceRecord,
   stage: DepositSession["stage"],
   transcript = "",
-  targetCandidateId: string | null = null,
 ): DepositSession {
   return {
     stage,
@@ -44,7 +44,6 @@ export function createSourceSession(
     transcriptQuality: transcript ? "needs_review" : "unavailable",
     proofread: null,
     draft: null,
-    targetCandidateId,
     events: [
       workflowEvent(
         "来源已记录",
@@ -62,7 +61,7 @@ export function applyModelStructure(session: DepositSession, draft: StructureDra
     draft: { ...draft, sourceCount: 1 },
     events: [
       ...session.events,
-      workflowEvent("结构草稿已生成", "真实模型已完成结构拆解；保存前仍需逐项人工复核"),
+      workflowEvent("通用 Skill 结构已生成", "真实模型已从写法样本中抽象跨题材结构；系统将自动建立候选并评测"),
     ],
   }
 }
@@ -84,55 +83,14 @@ function evidenceFromSession(session: DepositSession): CandidateEvidence | null 
 }
 
 export type SaveCandidateResult =
-  | { ok: true; session: DepositSession; candidate: LocalCandidate; outcome: "created" | "merged" }
+  | { ok: true; session: DepositSession; candidate: LocalCandidate; outcome: "created" }
   | { ok: false; message: string }
 
-export function saveCandidateFromSession(
-  session: DepositSession,
-  existingCandidate: LocalCandidate | null = null,
-): SaveCandidateResult {
+export function saveCandidateFromSession(session: DepositSession): SaveCandidateResult {
   if (!session.draft || !session.source) return { ok: false, message: "结构草稿或来源缺失，无法保存候选。" }
   const evidence = evidenceFromSession(session)
   if (!evidence) return { ok: false, message: "只有经确认的真实稿件才能成为候选证据。" }
   const now = new Date().toISOString()
-
-  if (existingCandidate) {
-    const sourceIdentity = normalized(evidence.source.value || evidence.source.label)
-    if (existingCandidate.sources.some((item) => normalized(item.source.value || item.source.label) === sourceIdentity)) {
-      return { ok: false, message: "这个来源已经计入候选，不能用同一来源重复增加证据数量。" }
-    }
-    const transcriptIdentity = normalized(evidence.transcript)
-    if (existingCandidate.sources.some((item) => normalized(item.transcript) === transcriptIdentity)) {
-      return { ok: false, message: "这份稿件正文已经存在，更换来源名称也不能重复计入证据数量。" }
-    }
-    const sources = [...existingCandidate.sources, evidence]
-    const sourceCount = sources.length
-    const candidate: LocalCandidate = {
-      ...existingCandidate,
-      ...session.draft,
-      sourceCount,
-      sources,
-      status: sourceCount >= 3 ? "review_ready" : "collecting",
-      modelEvaluation: null,
-      humanReview: null,
-      release: null,
-      updatedAt: now,
-    }
-    return {
-      outcome: "merged",
-      candidate,
-      session: {
-        ...session,
-        stage: "candidate_saved",
-        draft: { ...session.draft, sourceCount },
-        events: [
-          ...session.events,
-          workflowEvent("候选证据已合并", `当前证据 ${sourceCount}/3；新增来源会使旧评测与主审失效`),
-        ],
-      },
-      ok: true,
-    }
-  }
 
   const candidate: LocalCandidate = {
     ...session.draft,
@@ -140,7 +98,7 @@ export function saveCandidateFromSession(
     sourceLabel: session.source.label,
     sources: [evidence],
     sourceCount: 1,
-    status: "collecting",
+    status: "review_ready",
     modelEvaluation: null,
     humanReview: null,
     release: null,
@@ -152,7 +110,7 @@ export function saveCandidateFromSession(
     session: {
       ...session,
       stage: "candidate_saved",
-      events: [...session.events, workflowEvent("候选已保存", "当前证据 1/3；未进入 stable 发布包")],
+      events: [...session.events, workflowEvent("Skill 已保存", "已由单条授权真实稿件沉淀为本机 Skill")],
     },
     ok: true,
   }
@@ -160,14 +118,14 @@ export function saveCandidateFromSession(
 
 export function candidateGates(candidate: LocalCandidate) {
   return {
-    sources: candidate.sourceCount >= 3,
+    sources: candidate.sourceCount >= 1,
     model: candidate.modelEvaluation?.status === "passed" && candidate.modelEvaluation.score >= 80,
     human: candidate.humanReview?.status === "approved",
   }
 }
 
 export function recordModelEvaluation(candidate: LocalCandidate, evaluation: ModelEvaluation): LocalCandidate {
-  if (candidate.sourceCount < 3) return candidate
+  if (candidate.sourceCount < 1) return candidate
   const passed = evaluation.status === "passed" && evaluation.score >= 80
   return {
     ...candidate,
@@ -176,6 +134,23 @@ export function recordModelEvaluation(candidate: LocalCandidate, evaluation: Mod
     release: null,
     status: passed ? "review_ready" : "collecting",
     updatedAt: evaluation.evaluatedAt,
+  }
+}
+
+export function applyCandidateRemediation(candidate: LocalCandidate, remediation: StructureRemediation): LocalCandidate {
+  const now = new Date().toISOString()
+  return {
+    ...candidate,
+    ...remediation.draft,
+    id: candidate.id,
+    sourceLabel: candidate.sourceLabel,
+    sourceCount: candidate.sourceCount,
+    sources: candidate.sources,
+    modelEvaluation: null,
+    humanReview: null,
+    release: null,
+    status: "review_ready",
+    updatedAt: now,
   }
 }
 

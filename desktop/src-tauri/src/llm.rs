@@ -122,7 +122,11 @@ pub async fn analyze_transcript(db: &DesktopDb, request: AnalyzeRequest) -> Resu
     if transcript.chars().count() < 40 {
         return Err("真实稿件至少需要 40 个字才能拆解".into());
     }
-    let system = r#"你是短视频写作 Skill 资产分析器。只分析用户提供的真实稿件，不补造事实，不做视频摘要。提取可跨题材复用的文本结构，并明确风险边界。只返回 JSON，字段必须为 name、purpose、hook、progression、ending、riskBoundary。每个字段都使用中文完整句子；name 不要带“候选”字样。"#;
+    let system = r#"你是短视频写作 Skill 资产分析器。真实稿件只是一份观察写法的样本，绝不是 Skill 的适用题材。只分析用户提供的真实稿件，不补造事实，不做视频摘要；直接提炼可在完全不同题材中调用的写作机制。
+
+输出不得保留、复述或扩展样本的行业、地点、机构、人物关系、具体事件、数字、画面意象、价值立场或相邻领域标签。name、purpose、hook、progression、ending、riskBoundary 都必须描述通用的写作功能和叙事关系：name 是中性结构命名；purpose 说明任何已有素材的人可解决的写作困难；hook 写注意力机制；progression 写可替换的叙事模块和顺序；ending 写通用认知收束；riskBoundary 只限制事实、引用、立场和仿写风险。若将结果换到消费、职场、人物、产品、热点、知识等不同素材中不能成立，就继续抽象。
+
+只返回 JSON，字段必须为 name、purpose、hook、progression、ending、riskBoundary。每个字段都使用中文完整句子；name 不要带“候选”字样。"#;
     let user = format!(
         "标题：{}\n来源：{}\n\n真实稿件：\n{}",
         request.title.trim(),
@@ -196,12 +200,12 @@ pub async fn evaluate_candidate(db: &DesktopDb, candidate: Value) -> Result<Valu
         .get("sourceCount")
         .and_then(Value::as_u64)
         .unwrap_or(0);
-    if source_count < 3 {
-        return Err("至少需要 3 个独立来源后才能运行模型评测".into());
+    if source_count < 1 {
+        return Err("至少需要 1 条已授权真实稿件后才能运行模型评测".into());
     }
     let candidate_json =
         serde_json::to_string_pretty(&candidate).map_err(|error| error.to_string())?;
-    let system = r#"你是写作 Skill 发布评测器。评估候选结构是否由至少三个独立真实稿件共同支持，是否可跨题材复用，是否避免逐句仿写，风险边界是否清晰。只返回 JSON：score（0-100 整数）、passed（布尔值）、summary（中文结论）、strengths（字符串数组）、risks（字符串数组）。score >= 80 才允许 passed=true。不要因为字段齐全自动给高分。"#;
+    let system = r#"你是写作 Skill 发布评测器。评测对象是从一条已授权真实稿件中提炼出的通用写作机制，不是该稿件所属行业、事件或人物的内容模板。评估候选是否只保留可迁移的写作手法，是否可在完全不同题材中使用，是否避免逐句仿写，风险边界是否清晰。高分候选的 name、purpose、hook、progression、ending 都应描述写作功能和叙事关系，而不是来源的主体类型、行业、场景、对象、立场或价值结论。若仍把来源视频泛化为某个相邻领域（例如从一座城市泛化为城市治理、从一个品牌泛化为机构形象），属于题材过拟合，不能通过。单条真实稿件可以沉淀一个 Skill，但它只能作为手法样本。只返回 JSON：score（0-100 整数）、passed（布尔值）、summary（中文结论）、strengths（字符串数组）、risks（字符串数组）。score >= 80 才允许 passed=true。不要因为字段齐全自动给高分。"#;
     let (value, model) = chat_json(db, system, &candidate_json).await?;
     let score = value
         .get("score")
@@ -222,6 +226,73 @@ pub async fn evaluate_candidate(db: &DesktopDb, candidate: Value) -> Result<Valu
         "strengths": value.get("strengths").cloned().unwrap_or_else(|| json!([])),
         "risks": value.get("risks").cloned().unwrap_or_else(|| json!([])),
         "evaluatedAt": Utc::now().to_rfc3339()
+    }))
+}
+
+pub async fn remediate_candidate(db: &DesktopDb, candidate: Value) -> Result<Value, String> {
+    let evaluation = candidate
+        .get("modelEvaluation")
+        .ok_or_else(|| "请先运行一次模型评测，再生成修复草稿".to_string())?;
+    if evaluation.get("status").and_then(Value::as_str) != Some("failed") {
+        return Err("仅模型评测未通过的候选需要生成修复草稿".into());
+    }
+    let structure = json!({
+        "name": candidate.get("name").and_then(Value::as_str).unwrap_or_default(),
+        "purpose": candidate.get("purpose").and_then(Value::as_str).unwrap_or_default(),
+        "hook": candidate.get("hook").and_then(Value::as_str).unwrap_or_default(),
+        "progression": candidate.get("progression").and_then(Value::as_str).unwrap_or_default(),
+        "ending": candidate.get("ending").and_then(Value::as_str).unwrap_or_default(),
+        "riskBoundary": candidate.get("riskBoundary").and_then(Value::as_str).unwrap_or_default(),
+        "evaluation": {
+            "score": evaluation.get("score").and_then(Value::as_i64).unwrap_or(0),
+            "summary": evaluation.get("summary").and_then(Value::as_str).unwrap_or_default(),
+            "risks": evaluation.get("risks").cloned().unwrap_or_else(|| json!([])),
+            "strengths": evaluation.get("strengths").cloned().unwrap_or_else(|| json!([])),
+        }
+    });
+    let system = r#"你是短视频写作 Skill 的抽象编辑。当前候选来自一个视频，但那个视频只是观察写法的样本，绝不是这个 Skill 的适用题材。你的任务是提炼可迁移的写作机制，使完全无关的人、行业、事件、场景也能直接调用这个 Skill。
+
+必须保留原有的写作机制、叙事推进顺序、解决的问题和事实风险边界，例如“预期反差如何建立注意力、信息如何递进、如何从单例收束为普遍判断”。但不得保留或扩大来源视频的主题范围。禁止在结果中出现或暗示来源的主体类型、行业、地点、机构、人物关系、具体事件、数字、画面意象、价值立场；也禁止把具体视频仅泛化为相邻领域模板，例如“公共服务”“城市治理”“机构形象”“品牌传播”“交通服务”。
+
+字段要求：name 使用中性的结构命名；purpose 说明任何已有素材的人在什么写作困难下可调用；hook 只写开头的注意力机制；progression 写成可替换的叙事模块和先后关系；ending 写通用的价值或认知收束机制；riskBoundary 只限制事实、引用、立场和仿写风险。preservedIntent 只能描述写作机制，不能描述样本主题。changes 第一条必须说明已从样本主题抽象为跨题材写法，并逐条说明如何移除了主题残留。
+
+在输出前自检：若将任意字段替换进消费、职场、人物、产品、热点、知识等完全不同素材时不成立，或仍能看出样本所属领域，就继续改写。hook、progression、ending 不得复用原句或连续八个以上原词。不要补造事实，也不要宣称已经通过评测。只返回 JSON，字段必须为 name、purpose、hook、progression、ending、riskBoundary、preservedIntent、changes。changes 是中文字符串数组。"#;
+    let (value, model) = chat_json(
+        db,
+        system,
+        &format!("请在不改变结构本意的前提下修复以下候选：\n{}", serde_json::to_string_pretty(&structure).map_err(|error| error.to_string())?),
+    )
+    .await?;
+    let changes = value
+        .get("changes")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .take(8)
+                .map(ToOwned::to_owned)
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if changes.is_empty() {
+        return Err("模型结果缺少 changes，无法说明修复范围".into());
+    }
+    Ok(json!({
+        "draft": {
+            "name": required_text(&value, "name")?,
+            "purpose": required_text(&value, "purpose")?,
+            "hook": required_text(&value, "hook")?,
+            "progression": required_text(&value, "progression")?,
+            "ending": required_text(&value, "ending")?,
+            "riskBoundary": required_text(&value, "riskBoundary")?,
+            "sourceCount": 1
+        },
+        "preservedIntent": required_text(&value, "preservedIntent")?,
+        "changes": changes,
+        "provider": model
     }))
 }
 

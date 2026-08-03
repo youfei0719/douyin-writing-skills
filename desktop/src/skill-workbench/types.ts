@@ -55,7 +55,6 @@ export interface DepositSession {
   transcriptQuality: "unavailable" | "verified" | "needs_review"
   proofread: TranscriptProofreadResult | null
   draft: StructureDraft | null
-  targetCandidateId: string | null
   events: Array<{ id: string; label: string; detail: string; at: string }>
 }
 
@@ -73,6 +72,13 @@ export interface ModelEvaluation {
   evaluator: string
   summary: string
   evaluatedAt: string
+}
+
+export interface StructureRemediation {
+  draft: StructureDraft
+  preservedIntent: string
+  changes: string[]
+  provider: string
 }
 
 export interface HumanReview {
@@ -232,9 +238,8 @@ export interface ReleasePack {
     id: string
     name: string
     sourceCount: number
-    sourceLabels: string[]
-    modelEvaluation: ModelEvaluation
-    humanReview: HumanReview
+    qualityScore: number
+    evaluatedAt: string
   }
   files: Record<string, string>
 }
