@@ -1,5 +1,10 @@
 {
+  "schema_version": 1,
+  "skill_name": "douyin-writing-skills",
   "channel": "stable",
+  "version": "wb-20260804T174500-privacy",
+  "updated_at": "2026-08-03T17:49:38.929072+00:00",
+  "package_path": "published/packages/wb-20260804T174500-privacy",
   "entrypoint": "runtime/SKILL.md",
   "files": [
     {
@@ -14,8 +19,8 @@
     },
     {
       "path": "runtime/references/skills.json",
-      "sha256": "c8bcea926c91c1bfe9e220d1f1a08290287798ec752bc953ef4901693c0ec677",
-      "size": 29067
+      "sha256": "9ec5947e922ae9fe0708d831002f013950f1f111309a22a8012606e9aa365510",
+      "size": 29066
     },
     {
       "path": "runtime/references/skills/candidate-b73e8269-d137-4d5a-8bf4-63f55e788d45.md",
@@ -24,33 +29,28 @@
     },
     {
       "path": "runtime/references/skills/反差钩子-情绪升维-tpl_f379.md",
-      "sha256": "9dcc4b9a16f6ada2565afb372aa50a51a3d80c5a7b8f69fe790072d6ad4243a3",
-      "size": 6555
+      "sha256": "a4486f5301a0982e33817f9a86f6fef47f8d5a24a75ecf8d8aea7a088852fb4c",
+      "size": 6233
     },
     {
       "path": "runtime/references/skills/反差钩子-递进收束-tpl_6f10.md",
-      "sha256": "936019c2037fd7013e58ad9f6dabace911060877b46a3a0732fd3198dec899d5",
-      "size": 6102
+      "sha256": "66faa5a0733e8a3314dcc52ecf256edf8f3b879df231c1d719eb506b2715ef7d",
+      "size": 5789
     },
     {
       "path": "runtime/references/skills/命题钩子多例递进-tpl_bc4b.md",
-      "sha256": "37b44d177306ac9305a369a88ef2d78c69abd6a18c13fd26957998f7ee959717",
-      "size": 6882
+      "sha256": "433ad8b809a0e456f84e758fc07cb0903c04c227164309901848c1b26f379cc8",
+      "size": 6570
     },
     {
       "path": "runtime/references/skills/结果钩子-反转收束-tpl_df5e.md",
-      "sha256": "6e72e969beb94a906e784e357a7d9b64b2a354e2ff236c1ad22c00a1a0d3e748",
-      "size": 6047
+      "sha256": "5f327b5928b8a208aa2e5c4755c972bd2da8ff08b68f2226809b9b675392936b",
+      "size": 5757
     },
     {
       "path": "runtime/references/skills/结论钩子-多例升维-tpl_b759.md",
-      "sha256": "a71af81f014f7dedded4d8661bcd9d6f38073e50bf5cde4545b5a4722c76b28d",
-      "size": 6929
+      "sha256": "cc66dc2dec855e3c60b812a07002a6c1f81c9828b89f1845a7386ee3c946a5f8",
+      "size": 6631
     }
-  ],
-  "package_path": "published/packages/wb-20260803T143641-5e788d45",
-  "schema_version": 1,
-  "skill_name": "douyin-writing-skills",
-  "updated_at": "2026-08-03T14:36:41.929665+00:00",
-  "version": "wb-20260803T143641-5e788d45"
+  ]
 }
