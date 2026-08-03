@@ -441,6 +441,69 @@ fn validate_transcript(value: Value) -> Result<Value, String> {
     Ok(value)
 }
 
+fn summarize_process_output(stdout: &[u8], stderr: &[u8]) -> String {
+    let stdout = String::from_utf8_lossy(stdout);
+    let stderr = String::from_utf8_lossy(stderr);
+    let mut lines = stdout
+        .lines()
+        .chain(stderr.lines())
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .filter(|line| !line.starts_with("Fetching ") && !line.contains("frames/s"))
+        .collect::<Vec<_>>();
+    if lines.is_empty() {
+        return String::new();
+    }
+    lines.drain(..lines.len().saturating_sub(8));
+    lines.join(" | ").chars().take(900).collect()
+}
+
+fn read_local_transcript_output(directory: &Path, expected: &Path) -> Result<Value, String> {
+    let mut candidates = vec![expected.to_path_buf()];
+    let entries = fs::read_dir(directory)
+        .map_err(|error| format!("无法读取本机转写输出目录：{error}"))?;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path != expected
+            && path.extension().and_then(|extension| extension.to_str()) == Some("json")
+        {
+            candidates.push(path);
+        }
+    }
+    candidates.sort();
+    candidates.dedup();
+
+    let mut observed = Vec::new();
+    for path in candidates {
+        let name = path.file_name().and_then(|name| name.to_str()).unwrap_or("未知 JSON");
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => {
+                observed.push(format!("{name} 无法读取：{error}"));
+                continue;
+            }
+        };
+        let value = match serde_json::from_str::<Value>(&raw) {
+            Ok(value) => value,
+            Err(error) => {
+                observed.push(format!("{name} 不是 JSON：{error}"));
+                continue;
+            }
+        };
+        match validate_transcript(value) {
+            Ok(value) => return Ok(value),
+            Err(error) => observed.push(format!("{name}：{error}")),
+        }
+    }
+    let observed = if observed.is_empty() {
+        "CLI 未写入任何可用 JSON 文件".to_string()
+    } else {
+        observed.join("；")
+    };
+    Err(format!("未发现可用转写 JSON：{observed}"))
+}
+
 async fn transcribe_local_mlx(settings: &WorkbenchSettings, audio: &Path) -> Result<Value, String> {
     let directory = audio
         .parent()
@@ -460,13 +523,20 @@ async fn transcribe_local_mlx(settings: &WorkbenchSettings, audio: &Path) -> Res
         "--verbose".into(),
         "False".into(),
     ];
-    run_command("mlx_whisper", &args, 900).await?;
-    let raw = tokio::fs::read_to_string(&output_path)
-        .await
-        .map_err(|error| format!("无法读取本机转写结果：{error}"))?;
-    let value =
-        serde_json::from_str(&raw).map_err(|error| format!("本机转写结果不是 JSON：{error}"))?;
-    validate_transcript(value)
+    let output = run_command("mlx_whisper", &args, 900).await?;
+    match read_local_transcript_output(directory, &output_path) {
+        Ok(value) => Ok(value),
+        Err(error) => {
+            // mlx_whisper 0.4.x catches per-file exceptions and exits with code 0.
+            // Its stdout/stderr is therefore the only reliable explanation when no JSON exists.
+            let detail = summarize_process_output(&output.stdout, &output.stderr);
+            if detail.is_empty() {
+                Err(format!("本机 MLX Whisper 未生成转写结果：{error}"))
+            } else {
+                Err(format!("本机 MLX Whisper 未完成转写：{detail}；{error}"))
+            }
+        }
+    }
 }
 
 async fn transcribe_api(settings: &WorkbenchSettings, audio: &Path) -> Result<Value, String> {
@@ -671,6 +741,36 @@ mod tests {
     #[test]
     fn rejects_cookie_text_without_name_value_pairs() {
         assert!(netscape_cookie_jar("Secure; HttpOnly").is_err());
+    }
+
+    #[test]
+    fn local_transcript_reader_uses_a_valid_json_output() {
+        let directory = tempfile::tempdir().unwrap();
+        let metadata = directory.path().join("source.info.json");
+        std::fs::write(metadata, r#"{"title":"not a transcript"}"#).unwrap();
+        let transcript = directory.path().join("local-transcript.json");
+        std::fs::write(&transcript, r#"{"text":"这是一段超过十个字的真实转写结果。","segments":[]}"#).unwrap();
+
+        let result = read_local_transcript_output(directory.path(), &transcript).unwrap();
+        assert_eq!(result["text"], "这是一段超过十个字的真实转写结果。");
+    }
+
+    #[test]
+    fn local_transcript_reader_reports_missing_cli_output() {
+        let directory = tempfile::tempdir().unwrap();
+        let error = read_local_transcript_output(directory.path(), &directory.path().join("local-transcript.json"))
+            .unwrap_err();
+        assert!(error.contains("CLI 未写入任何可用 JSON 文件"));
+    }
+
+    #[test]
+    fn summarizes_mlx_cli_errors_even_when_the_process_succeeds() {
+        let detail = summarize_process_output(
+            b"Skipping audio.mp3 due to FileNotFoundError: weights.safetensors not found\n",
+            b"Traceback (most recent call last):\nFileNotFoundError: weights.safetensors not found\n",
+        );
+        assert!(detail.contains("Skipping audio.mp3"));
+        assert!(detail.contains("FileNotFoundError"));
     }
 
     #[tokio::test]

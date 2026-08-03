@@ -14,7 +14,7 @@
   --sw-warning-soft: #fff7e3;
 }
 
-body { min-width: 720px; min-height: 100vh; overflow: hidden; background: var(--sw-bg); }
+body { min-width: 0; min-height: 100vh; overflow: hidden; background: var(--sw-bg); }
 button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid #3f9d8b; outline-offset: 2px; }
 
 .skill-shell { display: grid; width: 100vw; height: 100vh; grid-template-columns: 196px minmax(0, 1fr); color: var(--sw-text); background: var(--sw-bg); }
@@ -402,3 +402,34 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 }
 
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+
+/* Desktop readability: metadata stays compact, while all operational text remains legible. */
+.skill-shell { font-size: 14px; grid-template-columns: clamp(176px, 16vw, 220px) minmax(0, 1fr); }
+.skill-brand strong, .work-panel > header h1, .work-panel > header h2 { font-size: 17px; line-height: 23px; }
+.skill-brand small, .work-panel > header p, .continuation-banner, .inline-notice, .source-form label, .transcript-input > label:not(.authorization-check), .source-modes button, .primary-command, .secondary-command { font-size: 13px; }
+.nav-group > span, .main-path > span, .asset-header > div:first-child span, .header-flow span, .team-account small, .continuation-banner span, .workflow-rail small, .step-detail p, .transcript-editor > span, .proofread-transcript > span, .draft-preview > section > span, .stable-version span, .library-summary > div span, .asset-status, .asset-tags span, .asset-boundary > span, .asset-detail section > span, .candidate-gate-summary span, .evidence-list span, .evidence-list code, .runtime-log-list small, .runtime-log-list summary > code, .tool-status-grid span, .codex-commands > div > span, .codex-commands code { font-size: 12px; }
+.nav-group button strong, .asset-header > div:first-child strong, .team-account strong, .workflow-rail > div > span, .workflow-rail small, .authorization-check strong, .boundary-alert strong, .deposit-step summary strong, .proofread-heading strong, .result-empty strong, .draft-heading strong, .review-confirmation strong, .skill-asset h3, .candidate-workspace h3, .candidate-detail h4, .gate-checklist strong, .diagnostic-list h2, .diagnostic-list article > strong, .settings-title strong, .tool-status-grid strong { font-size: 14px; }
+.nav-group button em, .workflow-rail > div > span, .deposit-step summary em, .proofread-heading > span, .draft-preview.is-editing > label > span, .review-confirmation small, .skill-asset small, .candidate-workspace p, .candidate-workspace small, .candidate-workspace time, .evidence-list strong, .review-form > label, .release-form > label, .form-row label, .diagnostic-overview span, .diagnostic-overview small, .runtime-log-detail dt, .runtime-log-detail dd, .settings-grid label, .settings-field, .provider-model-select, .settings-title span, .boundary-table header p { font-size: 12px; }
+.source-form textarea, .transcript-input textarea, .transcript-input input[type="text"], .transcript-input > label > input, .transcript-editor textarea, .proofread-transcript textarea, .draft-preview.is-editing input[type="text"], .draft-preview.is-editing > label > input:not([type="checkbox"]), .draft-preview.is-editing textarea, .review-form input, .review-form textarea, .release-form input, .settings-grid input, .settings-grid select, .provider-model-select select { font-size: 14px; line-height: 1.55; }
+.primary-command, .secondary-command { min-height: 38px; padding-inline: 14px; }
+.source-modes button { min-height: 36px; }
+.deposit-grid { gap: 14px; grid-template-columns: minmax(360px, 1.04fr) minmax(330px, .92fr) minmax(360px, 1fr); }
+.work-panel > header { min-height: 72px; padding: 14px 15px 12px; }
+.source-form, .transcript-input { gap: 12px; padding: 15px; }
+.deposit-step summary { min-height: 62px; padding: 10px 11px; }
+.settings-grid { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+.settings-grid input, .settings-grid select, .provider-model-select select { height: 38px; }
+
+@media (max-width: 1280px) {
+  .deposit-grid { grid-template-columns: minmax(360px, 1.05fr) minmax(320px, .95fr); }
+  .result-panel { grid-column: 1 / -1; }
+}
+
+@media (max-width: 920px) {
+  .asset-header { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding-inline: 12px; }
+  .asset-header > div:first-child strong { white-space: normal; }
+  .header-flow { display: none; }
+  .deposit-grid { grid-template-columns: minmax(0, 1fr); }
+  .result-panel { grid-column: auto; }
+  .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

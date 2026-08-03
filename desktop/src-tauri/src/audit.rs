@@ -28,6 +28,9 @@ pub fn record(
 
 pub fn failure_code(action: &str, error: &str) -> &'static str {
     if action == "media.process" {
+        if error.contains("本机 MLX Whisper") {
+            return "MEDIA_LOCAL_TRANSCRIPTION_FAILED";
+        }
         if error.contains("无法读取本机转写结果") || error.contains("No such file or directory") {
             return "MEDIA_TRANSCRIPT_RESULT_MISSING";
         }
