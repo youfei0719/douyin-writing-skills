@@ -1,0 +1,8 @@
+{
+  "loader_schema_version": 2,
+  "provider": "github",
+  "owner": "youfei0719",
+  "repository": "douyin-writing-skills",
+  "branch": "main",
+  "manifest_path": "published/stable/manifest.json"
+}
