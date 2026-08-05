@@ -1,10 +1,5 @@
 {
-  "schema_version": 1,
-  "skill_name": "douyin-writing-skills",
   "channel": "stable",
-  "version": "wb-20260804T174500-privacy",
-  "updated_at": "2026-08-03T17:49:38.929072+00:00",
-  "package_path": "published/packages/wb-20260804T174500-privacy",
   "entrypoint": "runtime/SKILL.md",
   "files": [
     {
@@ -19,8 +14,13 @@
     },
     {
       "path": "runtime/references/skills.json",
-      "sha256": "9ec5947e922ae9fe0708d831002f013950f1f111309a22a8012606e9aa365510",
-      "size": 29066
+      "sha256": "5db8d88b50392c4e9bf77272551fdb2316effc1f6727cfeed6e5f6f176ad23b5",
+      "size": 33245
+    },
+    {
+      "path": "runtime/references/skills/candidate-a1ef470c-f525-4e2b-94ab-fa49f607da3a.md",
+      "sha256": "5a7f209703d1a8d8adf45ef1ce08a8c9c0477374364099c326bfd74bf0432582",
+      "size": 1996
     },
     {
       "path": "runtime/references/skills/candidate-b73e8269-d137-4d5a-8bf4-63f55e788d45.md",
@@ -52,5 +52,10 @@
       "sha256": "cc66dc2dec855e3c60b812a07002a6c1f81c9828b89f1845a7386ee3c946a5f8",
       "size": 6631
     }
-  ]
+  ],
+  "package_path": "published/packages/wb-20260805T075336-01750705",
+  "schema_version": 1,
+  "skill_name": "douyin-writing-skills",
+  "updated_at": "2026-08-05T08:19:29.660862+00:00",
+  "version": "wb-20260805T075336-01750705"
 }
