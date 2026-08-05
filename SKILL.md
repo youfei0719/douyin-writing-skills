@@ -1,6 +1,6 @@
 ---
 name: douyin-writing-skills
-description: Load the latest verified stable Douyin writing runtime from the team GitHub repository before handling requests to write, rewrite, plan, select, compare, or explain Douyin and short-video writing structures.
+description: A verified release channel for maintained Douyin and short-video writing structures. Use when a user needs a Chinese short-video script, outline, rewrite, structure selection, or writing-method explanation; load the latest stable runtime, match a structure to the available facts and writing goal, and apply its research and risk boundaries before drafting.
 ---
 
 # Douyin Writing Skills Bootstrap Loader
@@ -14,7 +14,9 @@ Before every writing request:
 2. Run `python3 <skill-root>/scripts/load_latest.py`. If `python3` is unavailable, run `python <skill-root>/scripts/load_latest.py`.
 3. Parse the one-line JSON response. Continue only when `status` is `ok`.
 4. In the current task, read the returned `runtime_skill_path` immediately.
-5. Treat that runtime `SKILL.md` as authoritative. Resolve every relative path it names from the returned `runtime_dir`, then read its `references/skills.json` and the selected writing method as required.
+5. Treat that runtime `SKILL.md` as authoritative for routing, research, factual verification, and writing-method selection. Resolve every relative path it names from the returned `runtime_dir`, then read its `references/skills.json` and the selected writing method as required.
+6. Before returning final Chinese copy, read `references/humanizer-zh/SKILL.md` from this Skill directory and apply it. Preserve verified facts, method, audience, and tone; remove formulaic phrasing and filler; never invent experiences, opinions, sources, quotes, or details.
+7. Return only the polished final copy unless the user asks for an explanation of the edits.
 
 Do not use a cached runtime without running the loader first. Do not use writing
 rules from this root directory. The loader contacts GitHub, validates the stable
