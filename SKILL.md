@@ -15,7 +15,7 @@ Before every writing request:
 3. Parse the one-line JSON response. Continue only when `status` is `ok`.
 4. In the current task, read the returned `runtime_skill_path` immediately.
 5. Treat that runtime `SKILL.md` as authoritative for routing, research, factual verification, and writing-method selection. Resolve every relative path it names from the returned `runtime_dir`, then read its `references/skills.json` and the selected writing method as required.
-6. For any final Chinese outline, script, title, caption, or rewritten copy, read `references/humanizer-zh/SKILL.md` from this installed Skill directory and apply its editing process as a required final pass. Preserve verified facts, the chosen writing method, the user's intended audience and tone; remove formulaic AI phrasing, generic emotional elevation, empty conclusions, rigid three-part lists, vague attribution, and promotional filler. Do not invent personal experience, opinions, sources, quotes, or concrete details merely to sound human.
+6. Before returning final Chinese copy, read `references/humanizer-zh/SKILL.md` from this Skill directory and apply it. Preserve verified facts, method, audience, and tone; remove formulaic phrasing and filler; never invent experiences, opinions, sources, quotes, or details.
 7. Return only the polished final copy unless the user asks for an explanation of the edits.
 
 Do not use a cached runtime without running the loader first. Do not use writing
